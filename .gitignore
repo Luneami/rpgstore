@@ -7,6 +7,7 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies
 node_modules
 dist
 dist-ssr
@@ -23,5 +24,13 @@ dist-ssr
 *.sln
 *.sw?
 
-# Environment
+# Environment variables
 .env
+.env.*
+!.env.example
+
+# Uploaded files
+server/uploads/
+
+# Build files
+client/dist/
