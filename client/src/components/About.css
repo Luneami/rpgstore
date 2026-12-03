@@ -1,0 +1,9 @@
+/* Nicholas Kulju */
+
+.about {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  padding: 2rem;
+}

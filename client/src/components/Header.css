@@ -1,0 +1,10 @@
+/* Nicholas Kulju */
+
+.header {
+  text-align: left;
+  & img {
+    padding-right: 1.25rem;
+    margin-bottom: 1.25rem;
+    float: left;
+  }
+}

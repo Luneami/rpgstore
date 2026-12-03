@@ -1,0 +1,13 @@
+/* Nicholas Kulju */
+
+.cart {
+  color: rgb(195, 0, 255);
+  padding: 1rem;
+}
+
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2rem;
+}

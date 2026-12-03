@@ -1,0 +1,36 @@
+/* Nicholas Kulju */
+
+.footer {
+  & section, footer {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--border);
+    text-align: left;
+    padding: 2rem;
+
+      ul {
+          list-style: none;
+          padding: 0;
+          display: flex;
+          gap: .5rem;
+          margin: 2rem 0 0;
+
+          li {
+              color: var(--text-h);
+              font-size: 1 rem;
+              border-radius: 6px;
+              background: var(--social-bg);
+              display: flex;
+              padding: .375rem .75rem;
+              align-items: center;
+              gap: .5rem;
+              text-decoration: none;
+          }
+      }
+  }
+
+  & #spacer {
+    height: 5.5 rem;
+    border-top: 1px solid var(--border);
+  }
+}
