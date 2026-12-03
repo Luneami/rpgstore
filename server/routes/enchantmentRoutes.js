@@ -27,7 +27,7 @@ const upload = multer({
 });
 
 router.post('/:id/image', requireAuth, upload.single('image'), controller.uploadImage);
-router.get('/', controller.getCategories); // Route for multiple enchantments
+router.get('/', controller.getEnchantments); // Route for multiple enchantments
 router.get('/:id', controller.getEnchantment); // Route for single enchantment
 router.post('/', requireAuth, enchantmentValidationRules, controller.createEnchantment); // Route for creating a enchantment
 router.put('/:id', requireAuth, enchantmentValidationRules, controller.updateEnchantment); // Route for updating a enchantment

@@ -1,6 +1,6 @@
 // Nicholas Kulju
 
-// import useCurrentUser from "./hooks/useCurrentUser";
+import useCurrentUser from "./hooks/useCurrentUser";
 import SignUpForm from './components/SignUpForm'
 import { useState, useEffect } from 'react'
 import Header from "./components/Header"
@@ -15,9 +15,7 @@ import {  } from "react-router-dom";
 import { API_URL, API_ITEMS, AUTH_URL } from './config';
 import ItemDetails from "./components/ItemDetails";
 
-const Home = () => {
-
-  // const { user, setUser, loading: authLoading } = useCurrentUser();
+const Home = ({ user, setUser }) => {
   const [total, setTotal] = useState(0)
   const [items, setItems] = useState([]);
   const [enchantments, setEnchantments] = useState([])
@@ -101,19 +99,13 @@ const Home = () => {
     }
   }
 
-  // async function handleLogout() {
-  //   await fetch(`${AUTH_URL}/logout`, {
-  //     method: "POST",
-  //     credentials: "include",
-  //   });
-  //   setUser(null);
-  // }
-
-
-  // if (authLoading) return <p>Loading user...</p>;
-  // if (!user) return <SignUpForm onAuthSuccess={setUser} />;
-
-  if (registering) return <SignUpForm onRegistered={setRegister} />;
+  async function handleLogout() {
+    await fetch(`${AUTH_URL}/logout`, {
+      method: "POST",
+      credentials: "include",
+    });
+    setUser(null);
+  }
 
   return (
     <>
@@ -160,12 +152,23 @@ const Home = () => {
 }
 
 function App() {
+  const { user, setUser, loading: authLoading } = useCurrentUser();
+
+  if (authLoading) {
+      return <p>Loading user...</p>;
+  }
+
   return (
     <BrowserRouter>
       <Navigation/>
-      <Header/>
+      <Header username={user?.username}/>
       <Routes>
-        <Route path="/" element={ <Home/> } />
+        <Route path="/" element={
+                          user
+                            ? <Home user={user} setUser={setUser} />
+                            : <SignUpForm onAuthSuccess={setUser} />
+                        } 
+        />
         <Route path="/register" element={ <SignUpForm/> } />
         <Route path="/:id" element={ <ItemDetails/> } />
         <Route path="/create" element={<ItemDetails />} />

@@ -1,7 +1,7 @@
 // Nicholas Kulju
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { API_BASE, API_ITEMS } from "../config";
+import { API_BASE, API_ITEMS, API_URL } from "../config";
 import "./ItemDetails.css"
 import "./ItemCard.css"
 

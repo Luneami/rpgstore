@@ -1,10 +1,12 @@
 // Nicholas Kulju
+
 import { useState } from "react";
 import "./SignUpForm.css";
 import Footer from "./Footer";
 import { AUTH_URL } from "../config";
+import { useNavigate } from "react-router-dom";
 
-function validate(form) {
+function validate(form, mode) {
     const error = {
         name: "",
         username: "",
@@ -16,31 +18,41 @@ function validate(form) {
 
     const name = form.name.trim();
     const username = form.username.trim();
-    const password = form.password;
-    const confirmPass = form.confirmPass;
 
-    if (name.length < 2) {
-        error.name = "Name must be at least 2 characters";
-    } else if (/[<>]/.test(name)) {
-        error.name = "Name cannot contain < or >";
-    }
+    if (mode === "register") {
+        if (name.length < 2) {
+            error.name = "Name must be at least 2 characters";
+        } else if (/[<>]/.test(name)) {
+            error.name = "Name cannot contain < or >";
+        }
 
-    if (username.length < 2) {
-        error.username = "Username must be at least 2 characters";
-    }
+        if (username.length < 2) {
+            error.username = "Username must be at least 2 characters";
+        }
 
-    if (!passwordPattern.test(password)) {
-        error.password = "Password must be at least 6 characters and contain at least one digit, one upper case letter, and one lower case letter";
-    }
+        if (!passwordPattern.test(form.password)) {
+            error.password = "Password must be at least 6 characters and contain at least one digit, one upper case letter, and one lower case letter";
+        }
 
-    if (confirmPass !== password) {
-        error.confirmPass = "Passwords must match";
+        if (form.confirmPass !== form.password) {
+            error.confirmPass = "Passwords must match";
+        }
+    } else {
+        if (username.length < 2) {
+            error.username = "Enter your username";
+        }
+
+        if (!form.password) {
+            error.password = "Enter your password";
+        }
     }
 
     return error;
 }
 
-function SignUpForm({ onRegistered }) {
+function SignUpForm({ onAuthSuccess }) {
+    const navigate = useNavigate();
+
     const initialForm = {
         name: "",
         username: "",
@@ -56,9 +68,10 @@ function SignUpForm({ onRegistered }) {
         general: ""
     };
 
+    const [mode, setMode] = useState("login");
     const [form, setForm] = useState(initialForm);
     const [errorMessage, setError] = useState(initialError);
-    const [username, setUsername] = useState("");
+    const [message, setMessage] = useState("");
     const [loading, setLoading] = useState(false);
 
     function handleChange(event) {
@@ -74,13 +87,16 @@ function SignUpForm({ onRegistered }) {
             [name]: "",
             general: ""
         }));
+
+        setMessage("");
     }
 
     async function handleSubmit(event) {
         event.preventDefault();
 
-        const errors = validate(form);
+        const errors = validate(form, mode);
         setError(errors);
+        setMessage("");
 
         if (Object.values(errors).some(error => error !== "")) {
             return;
@@ -88,71 +104,72 @@ function SignUpForm({ onRegistered }) {
 
         setLoading(true);
 
+        const path = mode === "login" ? "login" : "register";
+
         try {
-            const response = await fetch(
-                `${AUTH_URL}/register`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        name: form.name.trim(),
-                        username: form.username.trim(),
-                        password: form.password
-                    })
-                }
-            );
+            const response = await fetch(`${AUTH_URL}/${path}`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "include",
+                body: JSON.stringify({
+                    ...(mode === "register" && {
+                        name: form.name.trim()
+                    }),
+                    username: form.username.trim(),
+                    password: form.password
+                })
+            });
 
             const data = await response.json();
 
             if (!response.ok) {
-                const serverErrors = { ...initialError };
-
-                if (Array.isArray(data.errors)) {
-                    data.errors.forEach(err => {
-                        const field = err.path || err.param;
-
-                        if (field && field in serverErrors) {
-                            serverErrors[field] = err.msg;
-                        }
-                    });
-                }
-
-                if (data.error) {
-                    serverErrors.general = data.error;
-                }
-
-                if (!Object.values(serverErrors).some(Boolean)) {
-                    serverErrors.general = "Registration failed. Please try again.";
-                }
-
-                setError(serverErrors);
+                setError({
+                    ...initialError,
+                    general: data.error || "Authentication failed. Please try again."
+                });
                 return;
             }
 
-            setUsername(form.username);
-            setForm(initialForm);
-            setError(initialError);
+            if (mode === "register") {
+                setMode("login");
 
-            onRegistered?.(false);
+                setForm({
+                    ...initialForm,
+                    username: form.username
+                });
+
+                setMessage("Account created successfully. Please log in.");
+                setError(initialError);
+            } else {
+                setForm(initialForm);
+                setError(initialError);
+                onAuthSuccess?.(data);
+                navigate("/");
+            }
 
         } catch (err) {
-            setError(prev => ({
-                ...prev,
+            setError({
+                ...initialError,
                 general: "Unable to connect to the server. Please try again."
-            }));
+            });
         } finally {
             setLoading(false);
         }
     }
 
+    function toggleMode() {
+        setMode(prev => prev === "login" ? "register" : "login");
+        setForm(initialForm);
+        setError(initialError);
+        setMessage("");
+    }
+
     return (
         <>
             <form className="sign-up-form" onSubmit={handleSubmit}>
-                {username && <h1>Username: {username}</h1>}
-
-                <h2>Sign up</h2>
+                <h2>{mode === "login" ? "Log in" : "Sign up"}</h2>
 
                 {errorMessage.general && (
                     <p className="field-error">
@@ -160,23 +177,31 @@ function SignUpForm({ onRegistered }) {
                     </p>
                 )}
 
-                <div className="form-row">
-                    <label htmlFor="name">Name</label>
-                    <input
-                        id="name"
-                        name="name"
-                        className={errorMessage.name ? "invalid" : ""}
-                        value={form.name}
-                        type="text"
-                        required
-                        onChange={handleChange}
-                    />
-                    {errorMessage.name && (
-                        <span className="field-error">
-                            {errorMessage.name}
-                        </span>
-                    )}
-                </div>
+                {message && (
+                    <p className="status-message">
+                        {message}
+                    </p>
+                )}
+
+                {mode === "register" && (
+                    <div className="form-row">
+                        <label htmlFor="name">Name</label>
+                        <input
+                            id="name"
+                            name="name"
+                            className={errorMessage.name ? "invalid" : ""}
+                            value={form.name}
+                            type="text"
+                            required
+                            onChange={handleChange}
+                        />
+                        {errorMessage.name && (
+                            <span className="field-error">
+                                {errorMessage.name}
+                            </span>
+                        )}
+                    </div>
+                )}
 
                 <div className="form-row">
                     <label htmlFor="username">Username</label>
@@ -214,32 +239,48 @@ function SignUpForm({ onRegistered }) {
                     )}
                 </div>
 
-                <div className="form-row">
-                    <label htmlFor="confirmPass">Confirm password</label>
-                    <input
-                        id="confirmPass"
-                        name="confirmPass"
-                        className={errorMessage.confirmPass ? "invalid" : ""}
-                        value={form.confirmPass}
-                        type="password"
-                        required
-                        onChange={handleChange}
-                    />
-                    {errorMessage.confirmPass && (
-                        <span className="field-error">
-                            {errorMessage.confirmPass}
-                        </span>
-                    )}
-                </div>
+                {mode === "register" && (
+                    <div className="form-row">
+                        <label htmlFor="confirmPass">Confirm password</label>
+                        <input
+                            id="confirmPass"
+                            name="confirmPass"
+                            className={errorMessage.confirmPass ? "invalid" : ""}
+                            value={form.confirmPass}
+                            type="password"
+                            required
+                            onChange={handleChange}
+                        />
+                        {errorMessage.confirmPass && (
+                            <span className="field-error">
+                                {errorMessage.confirmPass}
+                            </span>
+                        )}
+                    </div>
+                )}
 
                 <button
                     type="submit"
                     className="btn btn-primary"
                     disabled={loading}
                 >
-                    {loading ? "Registering..." : "Confirm"}
+                    {loading
+                        ? "Please wait..."
+                        : mode === "login"
+                            ? "Log in"
+                            : "Create Account"}
                 </button>
             </form>
+
+            <div className="auth-toggle">
+                {mode === "login"
+                    ? "Don't have an account? "
+                    : "Already have an account? "}
+
+                <button type="button" onClick={toggleMode}>
+                    {mode === "login" ? "Sign up" : "Log in"}
+                </button>
+            </div>
 
             <Footer />
         </>
