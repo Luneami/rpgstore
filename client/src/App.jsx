@@ -18,6 +18,7 @@ import ItemDetails from "./components/ItemDetails";
 const Home = ({ user, setUser }) => {
   const [total, setTotal] = useState(0)
   const [items, setItems] = useState([]);
+  const [cart, setCart] = useState([]);
   const [enchantments, setEnchantments] = useState([])
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -26,43 +27,51 @@ const Home = ({ user, setUser }) => {
 
   // Loading, fulfilled, rejected
   useEffect(() => {
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        setError(null);
 
-      const [itemsRes, enchantmentsRes] = await Promise.all([
-        fetch(API_ITEMS),
-        fetch(`${API_URL}/enchantments`)
-      ]);
+        const [itemsRes, enchantmentsRes] = await Promise.all([
+          fetch(API_ITEMS),
+          fetch(`${API_URL}/enchantments`)
+        ]);
 
-      if (!itemsRes.ok)
-        throw new Error(`Items request failed: ${itemsRes.status}`);
+        if (!itemsRes.ok)
+          throw new Error(`Items request failed: ${itemsRes.status}`);
 
-      if (!enchantmentsRes.ok)
-        throw new Error(`Enchantments request failed: ${enchantmentsRes.status}`);
+        if (!enchantmentsRes.ok)
+          throw new Error(`Enchantments request failed: ${enchantmentsRes.status}`);
 
-      const [itemsData, enchantmentsData] = await Promise.all([
-        itemsRes.json(),
-        enchantmentsRes.json()
-      ]);
+        const [itemsData, enchantmentsData] = await Promise.all([
+          itemsRes.json(),
+          enchantmentsRes.json()
+        ]);
 
-      setItems(itemsData);
-      setEnchantments(enchantmentsData);
+        setItems(itemsData);
+        setEnchantments(enchantmentsData);
 
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-  fetchData();
-}, []);
+    fetchData();
+  }, []);
 
   function handleAddEnchant(price) {
     setTotal((total) => total + price);
   }
+
+  function handleAddToCart(itemId) {
+    const item = items.find(item => item._id === itemId);
+
+    if (!item) return;
+
+    setCart(prev => [...prev, item]);
+}
 
   // Adds a item to the catalogue
   // function handleAddItem(newItem) {
@@ -119,21 +128,17 @@ const Home = ({ user, setUser }) => {
               <span>Check back later for our offerings</span>
           ) : (
               items.map((item) => (
-                  <ItemCard
-                      key={item._id}
-                      id={item._id}
-                      name={item.name}
-                      category={item.category}
-                      currentEnchants={item.enchantments}
-                      possibleEnchantments={enchantments.filter(enchant =>
-                          enchant.category.some(category =>
-                              (category._id || category).toString() === item.category._id
-                          )
-                      )}
-                      onAddEnchant={handleAddEnchant}
-                      imageFile={item.imageFile}
-                      onUploadImage={(file) => handleUploadImage(item._id, file)}
-                  />
+                <ItemCard
+                    key={item._id}
+                    id={item._id}
+                    name={item.name}
+                    category={item.category}
+                    currentEnchants={item.enchantments}
+                    possibleEnchantments={[]}
+                    imageFile={item.imageFile}
+                    mode="shop"
+                    onAddToCart={handleAddToCart}
+                />
               ))
           )}
       </div>
@@ -144,6 +149,26 @@ const Home = ({ user, setUser }) => {
              with only the option to add them to the cart.
              Will make the cart then use the item cards with the enchantment 
              dropdowns and have them update when clicking the add enchantment button. */}
+          <div className="item-grid">
+            {cart.map((item, index) => (
+                <ItemCard
+                    key={`${item._id}-${index}`}
+                    id={item._id}
+                    name={item.name}
+                    category={item.category}
+                    currentEnchants={item.enchantments}
+                    possibleEnchantments={enchantments.filter(enchant =>
+                        enchant.category.some(category =>
+                            (category._id || category).toString() ===
+                            (item.category._id || item.category).toString()
+                        )
+                    )}
+                    imageFile={item.imageFile}
+                    mode="cart"
+                    onAddEnchant={handleAddEnchant}
+                />
+            ))}
+          </div>
       </div>
       <About/>
       <Footer/>
