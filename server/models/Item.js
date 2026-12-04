@@ -40,9 +40,9 @@ const itemSchema = new mongoose.Schema({
         type: String,
         default: null,
         validate: {
-            validator: function(value) {
+            validator: function (value) {
                 return value === null ||
-                    /^[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(value);
+                    /^[a-f0-9]{24,64}$/i.test(value);
             },
             message: 'Invalid image filename'
         }
