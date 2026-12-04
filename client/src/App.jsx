@@ -1,5 +1,4 @@
 // Nicholas Kulju
-
 import useCurrentUser from "./hooks/useCurrentUser";
 import SignUpForm from './components/SignUpForm'
 import { useState, useEffect } from 'react'
@@ -8,22 +7,39 @@ import About from "./components/About"
 import Footer from './components/Footer'
 import Navigation from './components/Navigation'
 import ItemCard from './components/ItemCard'
+import ItemDetails from "./components/ItemDetails";
 import './App.css'
 import { Link, Route, Routes, BrowserRouter } from 'react-router-dom'
-import {  } from "react-router-dom";
 
 import { API_URL, API_ITEMS, AUTH_URL } from './config';
-import ItemDetails from "./components/ItemDetails";
+import useCart from "./hooks/useCart";
+import { updateEnchantments } from "../../server/controllers/cartController";
 
-const Home = ({ user, setUser }) => {
-  const [total, setTotal] = useState(0)
+const Home = ({
+    user,
+    setUser,
+    cart,
+    addToCart,
+    updateEnchantments,
+    removeFromCart,
+    cartLoading
+}) => {
   const [items, setItems] = useState([]);
-  const [cart, setCart] = useState([]);
   const [enchantments, setEnchantments] = useState([])
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [uploadError, setUploadError] = useState(null);
-  const [registering, setRegister] = useState(false)
+
+  const cartTotal = cart.reduce((total, cartItem) => {
+    const basePrice = cartItem.item?.price || 0;
+
+    const enchantmentPrice = (cartItem.enchantments || []).reduce(
+        (sum, enchant) => sum + (enchant.price || 0),
+        0
+    );
+
+    return total + (basePrice + enchantmentPrice) * cartItem.quantity;
+  }, 0);
 
   // Loading, fulfilled, rejected
   useEffect(() => {
@@ -61,34 +77,6 @@ const Home = ({ user, setUser }) => {
     fetchData();
   }, []);
 
-  function handleAddEnchant(price) {
-    setTotal((total) => total + price);
-  }
-
-  function handleAddToCart(itemId) {
-    const item = items.find(item => item._id === itemId);
-
-    if (!item) return;
-
-    setCart(prev => [...prev, item]);
-}
-
-  // Adds a item to the catalogue
-  // function handleAddItem(newItem) {
-  //   fetch(API_ITEMS, {
-  //     method: 'POST',
-  //     headers: { 'Content-Type': 'application/json' },
-  //     body: JSON.stringify(newItem),
-  //     credentials: 'include'
-  //   })
-  //   .then(res => {
-  //     if (!res.ok) throw new Error('Could not save the item');
-  //     return res.json();
-  //   })
-  //   .then(created => setItems(prev => [...prev, created]))
-  //   .catch(err => setError(err.message));
-  // }
-
   async function handleUploadImage(itemId, file) {
     setUploadError(null);
     try {
@@ -108,14 +96,6 @@ const Home = ({ user, setUser }) => {
     }
   }
 
-  async function handleLogout() {
-    await fetch(`${AUTH_URL}/logout`, {
-      method: "POST",
-      credentials: "include",
-    });
-    setUser(null);
-  }
-
   return (
     <>
       {/* Status messages displayed on loading and failure */}
@@ -129,47 +109,72 @@ const Home = ({ user, setUser }) => {
           ) : (
               items.map((item) => (
                 <ItemCard
-                    key={item._id}
-                    id={item._id}
-                    name={item.name}
-                    category={item.category}
-                    currentEnchants={item.enchantments}
-                    possibleEnchantments={[]}
-                    imageFile={item.imageFile}
-                    mode="shop"
-                    onAddToCart={handleAddToCart}
+                  key={item._id}
+                  id={item._id}
+                  name={item.name}
+                  price={item.price}
+                  category={item.category}
+                  currentEnchants={item.enchantments}
+                  imageFile={item.imageFile}
+                  mode="shop"
+                  onAddToCart={user ? addToCart : undefined}
+                  onUploadImage={(file) => handleUploadImage(item._id, file)}
                 />
               ))
           )}
       </div>
-      <Link to="/create">Create Item</Link>
-      <header className='cart'>Cart total:{total}g</header>
-      <div className='cart'>
-            {/* Will change the initial item display to have just item offerings
-             with only the option to add them to the cart.
-             Will make the cart then use the item cards with the enchantment 
-             dropdowns and have them update when clicking the add enchantment button. */}
-          <div className="item-grid">
-            {cart.map((item, index) => (
-                <ItemCard
-                    key={`${item._id}-${index}`}
-                    id={item._id}
-                    name={item.name}
-                    category={item.category}
-                    currentEnchants={item.enchantments}
-                    possibleEnchantments={enchantments.filter(enchant =>
-                        enchant.category.some(category =>
-                            (category._id || category).toString() ===
-                            (item.category._id || item.category).toString()
-                        )
-                    )}
-                    imageFile={item.imageFile}
-                    mode="cart"
-                    onAddEnchant={handleAddEnchant}
-                />
-            ))}
+      {user && (
+        <>
+          <Link to="/create">Create Item</Link>
+
+          <div className="cart">
+            <h2>Your Cart</h2>
+            <header className="cart">
+              Cart total: {cartTotal}g
+            </header>
+
+            {cartLoading ? (
+              <p>Loading cart...</p>
+            ) : cart.length === 0 ? (
+              <p>Your cart is empty.</p>
+            ) : (
+                  <div className="item-grid">
+                    {cart.map((cartItem) => {
+                      const item = cartItem.item;
+
+                      if (!item) return null;
+
+                      return (
+                          <ItemCard
+                              key={cartItem._id}
+                              id={item._id}
+                              name={item.name}
+                              price={item.price}
+                              category={item.category}
+                              currentEnchants={cartItem.enchantments || []}
+                              possibleEnchantments={enchantments.filter(enchant =>
+                                  enchant.category.some(category =>
+                                      (category._id || category).toString() ===
+                                      (item.category._id || item.category).toString()
+                                  )
+                              )}
+                              imageFile={item.imageFile}
+                              quantity={cartItem.quantity}
+                              mode="cart"
+                              onAddEnchant={(enchantments) =>
+                                  updateEnchantments(cartItem._id, enchantments)
+                              }
+                              onRemoveFromCart={() =>
+                                  removeFromCart(cartItem._id)
+                              }
+                          />
+                      );
+                    })}
+                  </div>
+            )}
           </div>
-      </div>
+        </>
+    )}
       <About/>
       <Footer/>
     </>
@@ -178,28 +183,59 @@ const Home = ({ user, setUser }) => {
 
 function App() {
   const { user, setUser, loading: authLoading } = useCurrentUser();
+  
+  const {
+    cart,
+    addToCart,
+    updateEnchantments,
+    removeFromCart,
+    cartLoading
+  } = useCart(user);
 
-  if (authLoading) {
-      return <p>Loading user...</p>;
+  if (authLoading) return <p>Loading...</p>;
+
+  async function handleLogout() {
+    try {
+        const response = await fetch(`${AUTH_URL}/logout`, {
+            method: "POST",
+            credentials: "include"
+        });
+
+        if (!response.ok) {
+            throw new Error("Logout failed");
+        }
+
+        setUser(null);
+    } catch (err) {
+        console.error(err.message);
+    }
   }
 
   return (
     <BrowserRouter>
-      <Navigation/>
+      <Navigation
+        user={user}
+        onLogout={handleLogout}
+      />
       <Header username={user?.username}/>
       <Routes>
-        <Route path="/" element={
-                          user
-                            ? <Home user={user} setUser={setUser} />
-                            : <SignUpForm onAuthSuccess={setUser} />
-                        } 
-        />
-        <Route path="/register" element={ <SignUpForm/> } />
+        <Route path="/" element={          
+          <Home
+            user={user}
+            setUser={setUser}
+            cart={cart}
+            addToCart={addToCart}
+            updateEnchantments={updateEnchantments}
+            removeFromCart={removeFromCart}
+            cartLoading={cartLoading}
+          />          
+        }/>
+        <Route path="/register" element={ <SignUpForm onAuthSuccess={setUser} /> } />
         <Route path="/:id" element={ <ItemDetails/> } />
-        <Route path="/create" element={<ItemDetails />} />
+        {user && (<Route path="/create" element={<ItemDetails/>} />)}
       </Routes>
     </BrowserRouter>
-  )
+  );
 }
 
 export default App

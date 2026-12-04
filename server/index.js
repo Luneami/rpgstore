@@ -54,6 +54,14 @@ app.use('/api/enchantments', enchantmentRoutes);
 const itemRoutes = require ('./routes/itemRoutes');
 app.use('/api/items', itemRoutes);
 
+// Cart routes
+const cartRoutes = require ('./routes/cartRoutes')
+app.use("/api/cart", cartRoutes);
+
+// Order routes
+const orderRoutes = require ('./routes/orderRoutes')
+app.use("/api/order", orderRoutes);
+
 // Testing error handling
 app.get('/api/error-test', (req, res) => {
     throw new Error('Deliberate test error')

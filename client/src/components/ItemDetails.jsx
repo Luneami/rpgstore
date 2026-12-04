@@ -14,12 +14,22 @@ function ItemDetails() {
     const [loading, setLoading] = useState(true);
     const [isEditing, setIsEditing] = useState(false);
     const mode = !id ? 'create' : isEditing ? 'edit' : 'details';
-    const [form, setForm] = useState({ name: '', category: '', enchantments: []});
+    const [form, setForm] = useState({
+        name: '',
+        category: '',
+        price: 0
+    });
     const [error, setError] = useState(null);
     const [selectedBonus, setSelectedBonus] = useState("");
     const [selectedEnchantment, setSelectedEnchantment] = useState("");
     const [message, setMessage] = useState(null);
     const [submitting, setSubmitting] = useState(false);
+
+    const filteredEnchantments = enchantments.filter(enchant =>
+        enchant.category?.some(category =>
+            (category._id || category).toString() === form.category
+        )
+    );
 
     function handleChange(e) {
         const { name, value } = e.target;
@@ -27,60 +37,69 @@ function ItemDetails() {
             ...prev,
             [name]: name === "enchantments" ? (value ? [value] : []) : value
         }));
+
+        if (name === "category") {
+            setSelectedBonus("");
+            setSelectedEnchantment("");
+        }
     }
 
     async function handleSubmit(e) {
         e.preventDefault();
+
         setError(null);
         setMessage(null);
         setSubmitting(true);
-        const selectedEnchantments = [
-            selectedBonus || null,
-            selectedEnchantment || null
-        ].filter(enchant => enchant !== null);
 
-        fetch( mode === "create" 
-            ? API_ITEMS
-            : `${API_ITEMS}/${id}`,
-        {
-            method: mode === "create" ? "POST" : "PUT",
-            headers: { "Content-Type": "application/json" },
-            credentials: 'include',
-            body: JSON.stringify({ name: form.name, category: form.category, enchantments: selectedEnchantments }),
-        })
-        .then(async (res) => {
+        const selectedEnchantments = [
+            selectedBonus,
+            selectedEnchantment
+        ].filter(Boolean);
+
+        try {
+            const res = await fetch(
+                mode === "create" ? API_ITEMS : `${API_ITEMS}/${id}`,
+                {
+                    method: mode === "create" ? "POST" : "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "include",
+                    body: JSON.stringify({
+                        name: form.name,
+                        category: form.category,
+                        price: Number(form.price),
+                        enchantments: selectedEnchantments
+                    })
+                }
+            );
+
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error); 
-            return data;
-        })
-        .then(async (data) => {
-            if (mode === 'create') {
-                setMessage('Item created.');
+
+            if (!res.ok) {
+                throw new Error(data.error || "Failed to save item");
+            }
+
+            if (mode === "create") {
                 navigate(`/${data._id}`);
                 return;
             }
 
-            setLoading(true);
+            const response = await fetch(`${API_ITEMS}/${id}`);
 
-            try {
-                const response = await fetch(`${API_ITEMS}/${id}`);
-                if (!response.ok) throw new Error("Failed to refresh item");
-
-                const updatedItem = await response.json();
-
-                setItem(updatedItem);
-                setIsEditing(false);
-                setMessage('Item updated.');
-            } finally {
-                setLoading(false);
+            if (!response.ok) {
+                throw new Error("Failed to refresh item");
             }
 
-            setForm({ name: '', category: '', enchantments: [] });
-            setSelectedBonus("");
-            setSelectedEnchantment("");
-        })
-        .catch((err) => { setError(err.message); })
-        .finally(() => { setSubmitting(false); });
+            const updatedItem = await response.json();
+
+            setItem(updatedItem);
+            setIsEditing(false);
+            setMessage("Item updated.");
+
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSubmitting(false);
+        }
     }
 
     useEffect(() => {
@@ -132,6 +151,12 @@ function ItemDetails() {
         fetchOptions();
     }, [mode]);
 
+    function handleCancelEdit() {
+        setIsEditing(false);
+        setForm({ name: '', category: '' });
+        setSelectedBonus("");
+        setSelectedEnchantment("");
+    }
 
     async function handleDeleteItem() {
         const confirmed = window.confirm(
@@ -160,13 +185,10 @@ function ItemDetails() {
     }
 
 
-    async function handleEditItem() {
+    function handleEditItem() {
         setForm({
             name: item.name,
-            category: item.category?._id || item.category,
-            enchantments: item.enchantments?.map(enchant =>
-                enchant._id || enchant
-            ) || []
+            category: item.category?._id || item.category || ""
         });
 
         setSelectedBonus(
@@ -195,92 +217,140 @@ function ItemDetails() {
             {error && <p className="status-message error">{error}</p>}
             {message && <p className="status-message loading">{message}</p>}
             <div className="item-card">
-                {mode === 'details'
-                    ? <h1>{item.name}</h1>
-                    : <input
+                {mode === 'details' ? (
+                    <h1>{item.name}</h1>
+                ) : (
+                    <>
+                        <label htmlFor="name">Item Name</label>
+                        <input
                             type="text"
+                            id="name"
                             name="name"
                             value={form.name}
                             onChange={handleChange}
+                            required
                         />
-                }
+                    </>
+                )}
 
-                {mode === 'details'
-                    ? <p>Category: {item.category?.name}</p>
-                    :<select
-                        name="category"
-                        value={form.category || ""}
-                        onChange={handleChange}
-                    >
-                        <option value="">Select a category</option>
-                        {categories.map(category => (
-                            <option key={category._id} value={category._id}>
-                            {category.name}
-                            </option>
-                        ))}
-                    </select>
-                }
+                {mode === 'details' ? (
+                    <p>Category: {item.category?.name}</p>
+                ) : (
+                    <>
+                        <label htmlFor="category">Category</label>
+                        <select
+                            id="category"
+                            name="category"
+                            value={form.category || ""}
+                            onChange={handleChange}
+                            required
+                        >
+                            <option value="">Select a category</option>
+                            {categories.map(category => (
+                                <option key={category._id} value={category._id}>
+                                    {category.name}
+                                </option>
+                            ))}
+                        </select>
+                    </>
+                )}
                 
                 {mode === 'details' ? (
                     <>
                         <h3>Enchantments</h3>
 
                         {item.enchantments?.length > 0 ? (
-                        item.enchantments.map(enchant => (
-                            <div key={enchant._id}>
-                            <p>{enchant.name}</p>
-                            <p>{enchant.bonus ? "Bonus" : "Non-bonus"}</p>
-                            <p>{enchant.price}g</p>
-                            </div>
-                        ))
+                            item.enchantments.map(enchant => (
+                                <div key={enchant._id}>
+                                    <p>{enchant.name}</p>
+                                    <p>{enchant.bonus ? "Bonus" : "Non-bonus"}</p>
+                                    <p>{enchant.price}g</p>
+                                </div>
+                            ))
                         ) : (
-                        <p>No enchantments</p>
+                            <p>No enchantments</p>
                         )}
                     </>
                 ) : (
                     <>
-                        {/* Bonus enchantment: -10 through 10 */}
-                        {enchantments.some(enchant => enchant.bonus) && (
-                        <select
-                            name="bonus"
-                            value={selectedBonus}
-                            onChange={e => setSelectedBonus(e.target.value)}
-                        >
-                            <option value="">Select bonus</option>
-                            {enchantments
-                            .filter(enchant => enchant.bonus)
-                            .map(enchant => (
-                                <option key={enchant._id} value={enchant._id}>
-                                {enchant.name} ({enchant.price}g)
-                                </option>
-                            ))}
-                        </select>
+                        {/* {filteredEnchantments.some(enchant => enchant.bonus) && (
+                            <>
+                                <label htmlFor="bonus">Bonus Enchantment</label>
+                                <select
+                                    id="bonus"
+                                    value={selectedBonus}
+                                    onChange={e => setSelectedBonus(e.target.value)}
+                                >
+                                    <option value="">No bonus enchantment</option>
+
+                                    {filteredEnchantments
+                                        .filter(enchant => enchant.bonus)
+                                        .map(enchant => (
+                                            <option key={enchant._id} value={enchant._id}>
+                                                {enchant.name} ({enchant.price}g)
+                                            </option>
+                                        ))}
+                                </select>
+                            </>
                         )}
 
-                        {/* Non-bonus enchantments */}
-                        {enchantments.some(enchant => !enchant.bonus) && (
-                        <select
-                            name="enchantments"
-                            value={selectedEnchantment}
-                            onChange={e => setSelectedEnchantment(e.target.value)}
-                        >
-                            <option value="">Select enchantment</option>
-                            {enchantments
-                            .filter(enchant => !enchant.bonus)
-                            .map(enchant => (
-                                <option key={enchant._id} value={enchant._id}>
-                                {enchant.name} ({enchant.price}g)
-                                </option>
-                            ))}
-                        </select>
-                        )}
+                        {filteredEnchantments.some(enchant => !enchant.bonus) && (
+                            <>
+                                <label htmlFor="enchantments">Enchantment</label>
+                                <select
+                                    id="enchantments"
+                                    value={selectedEnchantment}
+                                    onChange={e => setSelectedEnchantment(e.target.value)}
+                                >
+                                    <option value="">No enchantment</option>
+
+                                    {filteredEnchantments
+                                        .filter(enchant => !enchant.bonus)
+                                        .map(enchant => (
+                                            <option key={enchant._id} value={enchant._id}>
+                                                {enchant.name} ({enchant.price}g)
+                                            </option>
+                                        ))}
+                                </select>
+                            </>
+                        )} */}
                     </>
                 )}
 
-                {mode === 'details'
-                    ? <button className="btn btn-edit" onClick={handleEditItem}>Edit Item</button>
-                    : <button onClick={handleSubmit} disabled={submitting} >Confirm</button>
-                }
+                {mode === 'details' ? (
+                    <p>Price: {item.price}g</p>
+                ) : (
+                    <>
+                        <label htmlFor="price">Item Price (g)</label>
+                        <input
+                            type="number"
+                            id="price"
+                            name="price"
+                            min="0"
+                            value={form.price}
+                            onChange={handleChange}
+                            required
+                        />
+                    </>
+                )}
+
+                {mode === 'details' ? (
+                    <button className="btn btn-edit" onClick={handleEditItem}>
+                        Edit Item
+                    </button>
+                ) : (
+                    <>
+                        <button onClick={handleSubmit} disabled={submitting}>
+                            {submitting ? "Saving..." : "Confirm"}
+                        </button>
+
+                        {mode === 'edit' && (
+                            <button onClick={handleCancelEdit}>
+                                Cancel
+                            </button>
+                        )}
+                    </>
+                )}
 
                 {mode !== 'create' && (
                     <button className="btn btn-danger" onClick={handleDeleteItem}>

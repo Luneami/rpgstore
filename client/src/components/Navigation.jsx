@@ -1,16 +1,25 @@
 // Nicholas Kulju
-import './Navigation.css'
-import { Link } from 'react-router-dom'
+import { Link } from "react-router-dom";
+import "./Navigation.css";
 
-const Navigation = () => {
+function Navigation({ user, onLogout }) {
     return (
-        <nav className='navigation'>
+        <nav className="navigation">
             <ul>
-                <li><Link to="/">Enchanting</Link></li>
-                <li><Link to="/register">SignUpForm</Link></li>
+                <li><Link to="/">Home</Link></li>
+
+                <li>
+                {user ? (
+                    <button onClick={onLogout}>
+                        Logout
+                    </button>
+                ) : (
+                    <Link to="/register">Login / Sign up</Link>
+                )}
+                </li>
             </ul>
         </nav>
-    )
+    );
 }
 
 export default Navigation;

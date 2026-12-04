@@ -25,21 +25,32 @@ async function seed() {
     const components = categories.find(c => c.name === 'components')._id;
     const weapons = categories.find(c => c.name === 'weapons')._id;
 
+    const bonusEnchantments = [];
+    const basePrice = 1000;
+    const mult = 4;
+
+    for (let level = 1; level <= 3; level++) {
+        bonusEnchantments.push({
+            name: `+${level}`,
+            category: [clothes, weapons],
+            price: basePrice * Math.pow(mult, level - 1),
+            bonus: true
+        });
+    }
+
     const enchantments = await Enchantment.insertMany([
-        { name: '+1', category: [clothes, weapons], price: 50, bonus: true },
-        { name: 'Water breathing', category: [clothes, components], price: 20, bonus: false },
-        { name: 'Flaming', category: [weapons], price: 40, bonus: false }
+        ...bonusEnchantments,
+        { name: 'Water breathing', category: [clothes, components], price: 1000, bonus: false },
+        { name: 'Flaming', category: [weapons], price: 5000, bonus: false }
     ]);
 
-    const plusOne = enchantments.find(e => e.name === '+1')._id;
-    const waterBreathing = enchantments.find(e => e.name === 'Water breathing')._id;
 
     const items = await Item.insertMany([
-      { name: 'Hat', category: clothes },
-      { name: 'Mask', category: clothes, enchantments: [waterBreathing] },
-      { name: 'Robe', category: clothes, enchantments: [plusOne] },
-      { name: 'Staff', category: weapons },
-      { name: 'Jade orb', category: components }
+      { name: 'Hat', price: 0, category: clothes },
+      { name: 'Mask', price: 0, category: clothes },
+      { name: 'Robe', price: 1, category: clothes },
+      { name: 'Staff', price: 5, category: weapons },
+      { name: 'Jade orb', price: 20, category: components }
     ]);
 
 

@@ -1,6 +1,4 @@
 // Nicholas Kulju
-
-
 const Item = require('../models/Item');
 const { validationResult } = require('express-validator');
 

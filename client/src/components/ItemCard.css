@@ -15,3 +15,21 @@
   }
 }
 
+.item-price {
+    font-weight: 600;
+    margin-top: 4px;
+    color: #d4af37;
+}
+
+.btn-danger {
+    background-color: #571610;
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.btn-danger:hover {
+    background-color: #70150d;
+}
