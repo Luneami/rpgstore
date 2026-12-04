@@ -1,6 +1,5 @@
 // Nicholas Kulju
-
-
+const mongoose = require('mongoose');
 const Enchantment = require('../models/Enchantment');
 const Category = require('../models/Category');
 const { validationResult } = require('express-validator');
@@ -52,8 +51,13 @@ async function getEnchantments(req, res) {
 }
 
 
-// Returns a single enchantment
 async function getEnchantment(req, res) {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({
+            error: 'Invalid enchantment ID'
+        });
+    }
+
     try {
         const match = await Enchantment.findById(req.params.id)
             .populate('category');
@@ -64,14 +68,9 @@ async function getEnchantment(req, res) {
             });
         }
 
-        res.json(match);
-    } catch (err) {
-        if (err.name === 'CastError') {
-            return res.status(404).json({
-                error: 'No enchantment with that id'
-            });
-        }
+        return res.json(match);
 
+    } catch (err) {
         return res.status(500).json({
             error: 'Something unexpected went wrong'
         });
@@ -89,7 +88,13 @@ async function createEnchantment(req, res) {
     }
 
     try {
-        const enchantment = await Enchantment.create(req.body);
+        const { name, price, bonus, category } = req.body;
+        const enchantment = await Enchantment.create({
+            name,
+            price,
+            bonus,
+            category
+        });
         return res.status(201).json(enchantment);
     } catch (err) {
         if (err.name === 'ValidationError') {
@@ -106,6 +111,12 @@ async function createEnchantment(req, res) {
 async function updateEnchantment(req, res) {
     const errors = validationResult(req);
 
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({
+            error: 'Invalid enchantment ID'
+        });
+    }
+
     if (!errors.isEmpty()) {
         return res.status(400).json({
             errors: errors.array()
@@ -113,10 +124,20 @@ async function updateEnchantment(req, res) {
     }
 
     try {
+        const { name, price, bonus, category } = req.body;
+
         const enchantment = await Enchantment.findByIdAndUpdate(
             req.params.id,
-            req.body,
-            { returnDocument: 'after', runValidators: true }
+            {
+                name,
+                price,
+                bonus,
+                category
+            },
+            {
+                new: true,
+                runValidators: true
+            }
         );
 
         if (!enchantment) {
@@ -126,6 +147,7 @@ async function updateEnchantment(req, res) {
         }
 
         return res.status(200).json(enchantment);
+
     } catch (err) {
         if (err.name === 'CastError') {
             return res.status(404).json({
@@ -134,8 +156,12 @@ async function updateEnchantment(req, res) {
         }
 
         if (err.name === 'ValidationError') {
-            return res.status(400).json({ error: err.message });
+            return res.status(400).json({
+                error: err.message
+            });
         }
+
+        console.error(err);
 
         return res.status(500).json({
             error: 'Something unexpected went wrong'
@@ -145,6 +171,12 @@ async function updateEnchantment(req, res) {
 
 // Deletes an enchantment
 async function deleteEnchantment(req, res) {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({
+            error: 'Invalid enchantment ID'
+        });
+    }
+
     try {
         const enchantment = await Enchantment.findByIdAndDelete(req.params.id);
 
@@ -155,50 +187,8 @@ async function deleteEnchantment(req, res) {
         }
 
         return res.status(204).send();
+
     } catch (err) {
-        if (err.name === 'CastError') {
-            return res.status(404).json({
-                error: 'Enchantment not found'
-            });
-        }
-
-        if (err.name === 'ValidationError') {
-            return res.status(400).json({ error: err.message });
-        }
-
-        return res.status(500).json({
-            error: 'Something unexpected went wrong'
-        });
-    }
-}
-
-// Uploads an enchantment image
-async function uploadImage(req, res) {
-    if (!req.file) {
-        return res.status(400).json({ error: 'No image' });
-    }
-
-    try {
-        const enchantment = await Enchantment.findByIdAndUpdate(
-            req.params.id,
-            { imageFile: req.file.filename },
-            { returnDocument: 'after' }
-        );
-
-        if (!enchantment) {
-            return res.status(404).json({ error: 'Not found' });
-        }
-
-        return res.json(enchantment);
-    } catch (err) {
-        if (err.name === 'CastError') {
-            return res.status(404).json({ error: 'Not found' });
-        }
-
-        if (err.name === 'ValidationError') {
-            return res.status(400).json({ error: err.message });
-        }
-
         return res.status(500).json({
             error: 'Something unexpected went wrong'
         });
@@ -210,6 +200,5 @@ module.exports = {
     getEnchantment,
     createEnchantment,
     updateEnchantment,
-    deleteEnchantment,
-    uploadImage
+    deleteEnchantment
 };

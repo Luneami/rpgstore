@@ -1,5 +1,5 @@
 // Nicholas Kulju
-
+const mongoose = require('mongoose');
 const Category = require('../models/Category');
 const { validationResult } = require('express-validator');
 
@@ -17,23 +17,21 @@ async function getCategories(req, res) {
 
 // Returns a single category
 async function getCategory(req, res) {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ error: 'Invalid category ID' });
+    }
+
     try {
-        const match = await Category.findById(req.params.id);
+        const category = await Category.findById(req.params.id);
 
-        if (!match) {
+        if (!category) {
             return res.status(404).json({
                 error: 'No category with that id'
             });
         }
 
-        res.json(match);
+        return res.json(category);
     } catch (err) {
-        if (err.name === 'CastError') {
-            return res.status(404).json({
-                error: 'No category with that id'
-            });
-        }
-
         return res.status(500).json({
             error: 'Something unexpected went wrong'
         });
@@ -45,15 +43,25 @@ async function createCategory(req, res) {
     const errors = validationResult(req);
 
     if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
+        return res.status(400).json({
+            errors: errors.array()
+        });
     }
 
     try {
-        const category = await Category.create(req.body);
+        const { name } = req.body;
+
+        const category = await Category.create({
+            name: name.trim()
+        });
+
         return res.status(201).json(category);
+
     } catch (err) {
         if (err.name === 'ValidationError') {
-            return res.status(400).json({ error: err.message });
+            return res.status(400).json({
+                error: err.message
+            });
         }
 
         return res.status(500).json({
@@ -64,6 +72,10 @@ async function createCategory(req, res) {
 
 // Deletes a category
 async function deleteCategory(req, res) {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ error: 'Invalid category ID' });
+    }
+
     try {
         const category = await Category.findByIdAndDelete(req.params.id);
 
@@ -75,16 +87,6 @@ async function deleteCategory(req, res) {
 
         return res.status(204).send();
     } catch (err) {
-        if (err.name === 'CastError') {
-            return res.status(404).json({
-                error: 'Category not found'
-            });
-        }
-
-        if (err.name === 'ValidationError') {
-            return res.status(400).json({ error: err.message });
-        }
-
         return res.status(500).json({
             error: 'Something unexpected went wrong'
         });

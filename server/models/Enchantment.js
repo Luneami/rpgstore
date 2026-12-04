@@ -1,16 +1,46 @@
 // Nicholas Kulju
-
 const mongoose = require('mongoose');
 require('./Category');
 
 const enchantmentSchema = new mongoose.Schema({
-  name: { type: String, minlength: 2 , required: true},
-  category: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Category', required: true}],
-  bonus: { type: Boolean, required: true },
-  price: { type: Number, min: 0, required: true},
-  imageFile: { type: String, default: null}
+    name: {
+        type: String,
+        required: true,
+        minlength: 2,
+        maxlength: 100,
+        trim: true,
+        validate: {
+            validator: function(value) {
+                return !/[<>]/.test(value);
+            },
+            message: 'Enchantment name cannot contain < or >'
+        }
+    },
+
+    category: {
+        type: [{
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Category',
+            required: true
+        }],
+        validate: {
+            validator: function(value) {
+                return value.length > 0;
+            },
+            message: 'At least one category is required'
+        }
+    },
+
+    bonus: {
+        type: Boolean,
+        required: true
+    },
+
+    price: {
+        type: Number,
+        required: true,
+        min: 0
+    }
 });
 
-const Enchantment = mongoose.model('Enchantment', enchantmentSchema);
-
-module.exports = Enchantment;
+module.exports = mongoose.model('Enchantment', enchantmentSchema);
