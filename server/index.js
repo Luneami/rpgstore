@@ -1,5 +1,5 @@
 // @author Nicholas Kulju
-// RPGStore API - HW 2
+// RPGStore API - Final Project
 
 require('dotenv').config();
 const express = require('express');

@@ -10,10 +10,10 @@ import ItemCard from './components/ItemCard'
 import ItemDetails from "./components/ItemDetails";
 import './App.css'
 import { Link, Route, Routes, BrowserRouter } from 'react-router-dom'
+import ProtectedRoute from "./components/ProtectedRoute";
 
 import { API_URL, API_ITEMS, AUTH_URL } from './config';
 import useCart from "./hooks/useCart";
-import { updateEnchantments } from "../../server/controllers/cartController";
 
 const Home = ({
     user,
@@ -231,8 +231,21 @@ function App() {
           />          
         }/>
         <Route path="/register" element={ <SignUpForm onAuthSuccess={setUser} /> } />
-        <Route path="/:id" element={ <ItemDetails/> } />
-        {user && (<Route path="/create" element={<ItemDetails/>} />)}
+        <Route 
+          path="/:id" 
+          element={ 
+            <ProtectedRoute user={user}>
+              <ItemDetails />
+            </ProtectedRoute> } 
+        />
+        <Route
+          path="/create"
+          element={
+              <ProtectedRoute user={user}>
+                  <ItemDetails />
+              </ProtectedRoute>
+          }
+        />
       </Routes>
     </BrowserRouter>
   );
